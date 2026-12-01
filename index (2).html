@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SVG Light Table</title>
+<meta name="description" content="Drop SVG files, see them all at once, download the originals untouched. Runs fully in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f5bff'/%3E%3Cpath d='M9 21l5-10 4 7 2-3 3 6z' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#edf0f6;--surface:#fff;--ink:#0f1b2d;--mute:#5d6b82;--line:#d9dfea;--accent:#2f5bff;--accent-soft:#e3eaff;--on-accent:#fff;
+  --tile:#f7f9fc;--check:#dfe5ef;--shadow:0 1px 2px rgba(15,27,45,.06),0 8px 24px -12px rgba(15,27,45,.18);
+  --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1220;--surface:#151d30;--ink:#e8edf7;--mute:#92a0ba;--line:#26314a;--accent:#6f8bff;--accent-soft:#1d2848;--on-accent:#0c1220;
+  --tile:#10182a;--check:#1c2640;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.7);color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1220;--surface:#151d30;--ink:#e8edf7;--mute:#92a0ba;--line:#26314a;--accent:#6f8bff;--accent-soft:#1d2848;--on-accent:#0c1220;
+  --tile:#10182a;--check:#1c2640;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px -14px rgba(0,0,0,.7);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);min-height:100vh;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.bar{max-width:1320px;margin:auto;display:flex;align-items:center;gap:12px;padding:12px 20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;font-size:17px;margin-right:auto;white-space:nowrap}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
+.search{position:relative;flex:0 1 280px}
+.search input{width:100%;height:38px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:0 12px 0 36px}
+.search svg{position:absolute;left:11px;top:10px;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.icon{width:38px;padding:0;justify-content:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+.seg button{border:0;background:none;width:38px;height:36px;display:grid;place-items:center;color:var(--mute)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+
+main{max-width:1320px;margin:auto;padding:20px}
+.drop{position:relative;margin:6vh auto 0;max-width:760px;padding:64px 32px;text-align:center;border-radius:22px;background:var(--surface);box-shadow:var(--shadow);
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:28px 28px;background-position:center}
+.drop::before{content:"";position:absolute;inset:14px;border:1.5px dashed var(--line);border-radius:14px;pointer-events:none;transition:.15s}
+.drop .in{position:relative;background:var(--surface);display:inline-block;padding:8px 24px;border-radius:16px}
+.drop.over::before{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.drop h1{font-size:clamp(26px,4.4vw,40px);line-height:1.1;letter-spacing:-.035em;margin:0 0 10px}
+.drop p{margin:0 0 22px;color:var(--mute);max-width:42ch;margin-inline:auto}
+.drop .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.priv{margin-top:18px;font-size:13px;color:var(--mute)}
+
+.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.tools .stat{margin-right:auto;color:var(--mute)}
+.tools .stat b{color:var(--ink)}
+.chkall{display:flex;align-items:center;gap:8px;font-weight:600}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0;cursor:pointer}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;content-visibility:auto;contain-intrinsic-size:auto 250px;transition:box-shadow .15s,border-color .15s}
+.card:hover{box-shadow:var(--shadow)}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.thumb{display:grid;place-items:center;width:100%;aspect-ratio:1;border:0;padding:18px;background:var(--tile);
+  background-image:conic-gradient(var(--check) 25%,transparent 0 50%,var(--check) 0 75%,transparent 0);background-size:16px 16px}
+.thumb img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.chk{position:absolute;top:10px;left:10px;width:26px;height:26px;display:grid;place-items:center;background:var(--surface);border-radius:8px;border:1px solid var(--line);opacity:0;transition:.12s}
+.card:hover .chk,.card.sel .chk,.chk:focus-within{opacity:1}
+.meta{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px}
+.meta .t{min-width:0;flex:1}
+.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:12.5px;color:var(--mute)}
+.dl{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--ink)}
+.dl:hover{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
+.grid.list{grid-template-columns:1fr;gap:8px}
+.list .card{display:flex;align-items:center;contain-intrinsic-size:auto 72px}
+.list .thumb{width:64px;height:64px;aspect-ratio:auto;padding:8px;flex:none;border-right:1px solid var(--line)}
+.list .chk{position:static;opacity:1;border:0;background:none;margin-left:12px}
+.list .meta{flex:1;padding:8px 12px}
+.list .name{font-size:14.5px}
+
+dialog{border:0;padding:0;background:transparent;color:var(--ink);width:min(1100px,96vw);max-height:94vh}
+dialog::backdrop{background:rgba(8,12,22,.66);backdrop-filter:blur(4px)}
+.sheet{background:var(--surface);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;height:min(86vh,820px);box-shadow:var(--shadow)}
+.sh-top{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}
+.sh-top .t{margin-right:auto;min-width:0}
+.stage{flex:1;overflow:auto;display:grid;place-items:center;padding:24px;background-color:var(--tile);
+  background-image:conic-gradient(var(--check) 25%,transparent 0 50%,var(--check) 0 75%,transparent 0);background-size:20px 20px}
+.stage.white{background:#fff}.stage.black{background:#0a0a0a}
+.stage img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .15s}
+.stage.zoom img{max-width:none;max-height:none;cursor:zoom-out}
+.stage:not(.zoom) img{cursor:zoom-in}
+.dots{display:flex;gap:6px;margin:0 6px}
+.dots button{width:22px;height:22px;border-radius:50%;border:2px solid var(--line)}
+.dots button[aria-pressed="true"]{border-color:var(--accent)}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:20}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.hidden{display:none!important}
+.empty{text-align:center;color:var(--mute);padding:60px 0}
+body.drag::after{content:"Drop SVG files to add them";position:fixed;inset:12px;border:2px dashed var(--accent);border-radius:20px;background:color-mix(in srgb,var(--accent) 12%,transparent);display:grid;place-items:center;font-size:22px;font-weight:700;color:var(--accent);z-index:30;pointer-events:none}
+@media (max-width:640px){
+  .bar{flex-wrap:wrap;padding:10px 14px}.search{order:5;flex:1 1 100%}
+  main{padding:14px}.grid{grid-template-columns:repeat(2,1fr);gap:10px}.grid.list{grid-template-columns:1fr}
+  .btn .lbl{display:none}.btn.pri .lbl,.tools .btn .lbl{display:inline}.chk{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><span class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M5 18l5-10 4 7 2-3 3 6z"/></svg></span>SVG Light Table</div>
+  <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search by file name" aria-label="Search by file name"></label>
+  <div class="seg" role="group" aria-label="View">
+    <button id="vGrid" aria-pressed="true" aria-label="Grid view"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></button>
+    <button id="vList" aria-pressed="false" aria-label="List view"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <button class="btn icon" id="theme" aria-label="Toggle dark mode"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg></button>
+  <button class="btn pri" id="add"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Add SVGs</span></button>
+</div></header>
+
+<main>
+  <section class="drop" id="drop">
+    <div class="in">
+      <h1>Drop your SVGs here</h1>
+      <p>Add 10 or 500 at once. Preview them together, then download each file exactly as you sent it.</p>
+      <div class="row">
+        <button class="btn pri" data-pick="files"><svg class="i" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Choose files</button>
+        <button class="btn" data-pick="folder"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>Choose a folder</button>
+      </div>
+      <div class="priv">Files stay in your browser. Nothing is uploaded.</div>
+    </div>
+  </section>
+
+  <section id="lib" class="hidden">
+    <div class="tools">
+      <label class="chkall"><input type="checkbox" id="all"> Select all</label>
+      <span class="stat" id="stat"></span>
+      <button class="btn" id="dlSel" disabled><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="lbl">Download selected (ZIP)</span></button>
+      <button class="btn pri" id="dlAll"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="lbl">Download all (ZIP)</span></button>
+      <button class="btn icon" id="clear" aria-label="Remove all files" title="Remove all"><svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3"/></svg></button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="empty hidden" id="none">No files match your search.</div>
+  </section>
+</main>
+
+<dialog id="dlg" aria-label="SVG preview"><div class="sheet">
+  <div class="sh-top">
+    <div class="t"><div class="name" id="dName"></div><div class="sub" id="dSub"></div></div>
+    <div class="dots" role="group" aria-label="Preview background">
+      <button data-bg="" aria-pressed="true" aria-label="Transparent grid" style="background:var(--tile)"></button>
+      <button data-bg="white" aria-pressed="false" aria-label="White" style="background:#fff"></button>
+      <button data-bg="black" aria-pressed="false" aria-label="Black" style="background:#0a0a0a"></button>
+    </div>
+    <button class="btn icon" id="prev" aria-label="Previous"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="btn icon" id="next" aria-label="Next"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="btn" id="copy"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg><span class="lbl">Copy code</span></button>
+    <button class="btn pri" id="dDl"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span class="lbl">Download</span></button>
+    <button class="btn icon" id="close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="stage" id="stage"><img id="dImg" alt=""></div>
+</div></dialog>
+<div class="toast" id="toast" role="status"></div>
+<input type="file" id="fFiles" accept=".svg,image/svg+xml" multiple hidden>
+<input type="file" id="fFolder" webkitdirectory multiple hidden>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const items=[];const sel=new Set();let q="",cur=-1,uid=0;
+const grid=$("#grid"),dlg=$("#dlg"),stage=$("#stage");
+const DL='<svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFixed(2)+" MB";
+let tt;const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2200)};
+
+/* theme */
+const root=document.documentElement;
+try{const s=localStorage.getItem("theme");if(s)root.dataset.theme=s}catch(e){}
+$("#theme").onclick=()=>{
+  const dark=root.dataset.theme?root.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  root.dataset.theme=dark?"light":"dark";try{localStorage.setItem("theme",root.dataset.theme)}catch(e){}
+};
+
+/* adding files */
+const isSvg=f=>/\.svg$/i.test(f.name)||f.type==="image/svg+xml";
+function add(list){
+  const files=[...list].filter(isSvg);let n=0;
+  const seen=new Set(items.map(i=>i.key));
+  for(const f of files){
+    const key=f.name+"|"+f.size+"|"+f.lastModified;if(seen.has(key))continue;seen.add(key);
+    const blob=new Blob([f],{type:"image/svg+xml"});
+    items.push({id:++uid,key,name:f.name,size:f.size,blob,url:URL.createObjectURL(blob),dim:""});n++;
+  }
+  items.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  render();
+  const skipped=list.length-files.length;
+  toast(n?`Added ${n} SVG${n>1?"s":""}`+(skipped?` (${skipped} skipped, not SVG)`:""):"No new SVG files found");
+}
+$("#add").onclick=()=>$("#fFiles").click();
+document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>$(b.dataset.pick==="files"?"#fFiles":"#fFolder").click());
+for(const id of["#fFiles","#fFolder"])$(id).onchange=e=>{add(e.target.files);e.target.value=""};
+
+/* drag and drop, including folders */
+let dc=0;
+addEventListener("dragenter",e=>{e.preventDefault();dc++;document.body.classList.add("drag")});
+addEventListener("dragleave",()=>{if(--dc<=0){dc=0;document.body.classList.remove("drag")}});
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",async e=>{
+  e.preventDefault();dc=0;document.body.classList.remove("drag");
+  const out=[];const entries=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  if(!entries.length){add(e.dataTransfer.files);return}
+  const walk=async en=>{
+    if(en.isFile)out.push(await new Promise(r=>en.file(r)));
+    else{const rd=en.createReader();let b;do{b=await new Promise(r=>rd.readEntries(r));for(const x of b)await walk(x)}while(b.length)}
+  };
+  for(const en of entries)await walk(en);
+  add(out);
+});
+
+/* rendering */
+const visible=()=>items.filter(i=>!q||i.name.toLowerCase().includes(q));
+function render(){
+  const has=items.length>0;
+  $("#drop").classList.toggle("hidden",has);$("#lib").classList.toggle("hidden",!has);
+  const v=visible();
+  grid.innerHTML=v.map(i=>`<article class="card${sel.has(i.id)?" sel":""}" data-id="${i.id}">
+    <label class="chk"><input type="checkbox" aria-label="Select ${esc(i.name)}"${sel.has(i.id)?" checked":""}></label>
+    <button class="thumb" data-open aria-label="Preview ${esc(i.name)}"><img loading="lazy" decoding="async" src="${i.url}" alt="${esc(i.name)}"></button>
+    <div class="meta"><div class="t"><div class="name" title="${esc(i.name)}">${esc(i.name)}</div><div class="sub">${fmt(i.size)}${i.dim?" · "+i.dim:""}</div></div>
+    <button class="dl" data-dl aria-label="Download ${esc(i.name)}">${DL}</button></div></article>`).join("");
+  $("#none").classList.toggle("hidden",v.length>0||!has);
+  stats();
+}
+function stats(){
+  const total=items.reduce((s,i)=>s+i.size,0);
+  $("#stat").innerHTML=`<b>${items.length}</b> file${items.length===1?"":"s"} · ${fmt(total)}`+(sel.size?` · <b>${sel.size}</b> selected`:"");
+  $("#dlSel").disabled=!sel.size;
+  const v=visible();$("#all").checked=v.length>0&&v.every(i=>sel.has(i.id));
+}
+grid.addEventListener("load",e=>{
+  const img=e.target,c=img.closest(".card");if(!c)return;
+  const it=items.find(i=>i.id==c.dataset.id);if(!it||it.dim)return;
+  if(img.naturalWidth){it.dim=img.naturalWidth+"×"+img.naturalHeight;c.querySelector(".sub").textContent=fmt(it.size)+" · "+it.dim}
+},true);
+
+grid.addEventListener("click",e=>{
+  const c=e.target.closest(".card");if(!c)return;
+  const id=+c.dataset.id,it=items.find(i=>i.id===id);
+  if(e.target.closest("[data-dl]"))return download(it);
+  if(e.target.closest(".chk")){
+    if(e.target.type==="checkbox"){e.target.checked?sel.add(id):sel.delete(id);c.classList.toggle("sel",sel.has(id));stats()}
+    return;
+  }
+  if(e.target.closest("[data-open]"))open(visible().indexOf(it));
+});
+$("#all").onchange=e=>{visible().forEach(i=>e.target.checked?sel.add(i.id):sel.delete(i.id));render()};
+$("#q").oninput=e=>{q=e.target.value.trim().toLowerCase();render()};
+const setView=l=>{grid.classList.toggle("list",l);$("#vList").setAttribute("aria-pressed",l);$("#vGrid").setAttribute("aria-pressed",!l)};
+$("#vGrid").onclick=()=>setView(false);$("#vList").onclick=()=>setView(true);
+$("#clear").onclick=()=>{if(!confirm("Remove all files from this page? Your originals are not affected."))return;
+  items.forEach(i=>URL.revokeObjectURL(i.url));items.length=0;sel.clear();render()};
+
+/* download: original bytes, never re-encoded */
+function saveBlob(blob,name){
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+const download=it=>saveBlob(it.blob,it.name);
+
+/* tiny store-only ZIP writer: no compression, so bytes stay identical */
+const T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c}return t})();
+const crc32=b=>{let c=-1;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0};
+async function zip(list){
+  const enc=new TextEncoder(),parts=[],cd=[];let off=0;const used=new Map();
+  for(const it of list){
+    let name=it.name;const k=name.toLowerCase();
+    if(used.has(k)){const n=used.get(k)+1;used.set(k,n);name=name.replace(/(\.svg)?$/i,` (${n})$1`)}else used.set(k,1);
+    const data=new Uint8Array(await it.blob.arrayBuffer()),nb=enc.encode(name),crc=crc32(data),sz=data.length;
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(12,0x21,true);
+    lh.setUint32(14,crc,true);lh.setUint32(18,sz,true);lh.setUint32(22,sz,true);lh.setUint16(26,nb.length,true);
+    parts.push(lh,nb,data);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(14,0x21,true);
+    ch.setUint32(16,crc,true);ch.setUint32(20,sz,true);ch.setUint32(24,sz,true);ch.setUint16(28,nb.length,true);ch.setUint32(42,off,true);
+    cd.push(ch,nb);off+=30+nb.length+sz;
+  }
+  const cdSize=cd.reduce((s,p)=>s+(p.byteLength),0),end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,list.length,true);end.setUint16(10,list.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cd,end],{type:"application/zip"});
+}
+async function dlZip(list,label){
+  if(!list.length)return;
+  toast(`Preparing ${list.length} file${list.length>1?"s":""}…`);
+  saveBlob(await zip(list),`svg-${label}-${list.length}.zip`);
+  toast("Downloaded");
+}
+$("#dlAll").onclick=()=>dlZip(items,"all");
+$("#dlSel").onclick=()=>dlZip(items.filter(i=>sel.has(i.id)),"selected");
+
+/* preview dialog */
+function open(i){
+  const v=visible();if(i<0||i>=v.length)return;cur=i;const it=v[i];
+  $("#dImg").src=it.url;$("#dImg").alt=it.name;$("#dName").textContent=it.name;
+  $("#dSub").textContent=`${fmt(it.size)}${it.dim?" · "+it.dim:""} · ${i+1} of ${v.length}`;
+  stage.classList.remove("zoom");
+  if(!dlg.open)dlg.showModal();
+}
+const step=d=>{const n=visible().length;if(n)open((cur+d+n)%n)};
+$("#prev").onclick=()=>step(-1);$("#next").onclick=()=>step(1);
+$("#close").onclick=()=>dlg.close();
+dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
+$("#dImg").onclick=()=>stage.classList.toggle("zoom");
+$("#dDl").onclick=()=>download(visible()[cur]);
+$("#copy").onclick=async()=>{
+  try{await navigator.clipboard.writeText(await visible()[cur].blob.text());toast("SVG code copied")}catch(e){toast("Copy not allowed in this browser")}
+};
+document.querySelectorAll("[data-bg]").forEach(b=>b.onclick=()=>{
+  stage.classList.remove("white","black");if(b.dataset.bg)stage.classList.add(b.dataset.bg);
+  document.querySelectorAll("[data-bg]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+});
+addEventListener("keydown",e=>{
+  if(!dlg.open)return;
+  if(e.key==="ArrowRight")step(1);else if(e.key==="ArrowLeft")step(-1);
+});
+render();
+})();
+</script>
+</body>
+</html>
